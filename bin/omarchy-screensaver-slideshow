@@ -1,0 +1,27 @@
+#!/bin/bash
+# Launch the slideshow screensaver (~/.config/omarchy/screensaver/slideshow/).
+# Passes the current theme's backgrounds, colors and font to the QML, then
+# becomes the quickshell process so the idle service can track and stop it.
+# Accepts and ignores `force`, like omarchy-launch-screensaver.
+
+set -u
+
+STATE="$HOME/.local/state/omarchy/current"
+THEME_NAME=$(cat "$STATE/theme.name" 2>/dev/null)
+COLORS="$STATE/theme/colors.toml"
+
+color() { sed -n "s/^$1 *= *\"\(#[0-9a-fA-F]*\)\".*/\1/p" "$COLORS" 2>/dev/null | head -1; }
+
+export SS_IMAGES="$(
+  find -L "$HOME/.config/omarchy/backgrounds/$THEME_NAME/" "$STATE/theme/backgrounds/" -maxdepth 1 -type f \
+    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \) \
+    2>/dev/null | sort
+)"
+export SS_FOREGROUND="$(color foreground)"
+export SS_ACCENT="$(color accent)"
+export SS_BACKGROUND="$(color background)"
+export SS_MUTED="$(color muted)"
+export SS_FONT="$(omarchy-font-current 2>/dev/null || echo monospace)"
+export SS_STARTED="$(date +%s)"
+
+exec quickshell -p "$HOME/.config/omarchy/screensaver/slideshow/shell.qml" >"${SS_LOG:-/dev/null}" 2>&1
